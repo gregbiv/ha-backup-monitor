@@ -1,0 +1,65 @@
+blueprint:
+  name: Backup problem
+  description: >-
+    One message when a backup has a problem, and a reminder until it is solved.
+  domain: automation
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    problems:
+      name: Backups
+      description: The "Problem" sensors to watch.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: backup_monitor
+              domain: binary_sensor
+    remind:
+      name: Remind
+      default: weekly
+      selector:
+        select:
+          options:
+            - {value: weekly, label: Every Sunday}
+            - {value: monthly, label: On the first Sunday of the month}
+            - {value: never, label: Never}
+    send:
+      name: Send
+      description: What to do. The text is in the variable "message".
+      selector:
+        action:
+triggers:
+  - trigger: state
+    entity_id: !input problems
+    to: "on"
+    for: "00:10:00"
+  - trigger: time
+    at: "18:00:00"
+    weekday: sun
+variables:
+  problems: !input problems
+  remind: !input remind
+  reminder: "{{ trigger.platform | default('') != 'state' }}"
+  due: "{{ remind == 'weekly' or (remind == 'monthly' and now().day <= 7) }}"
+  # A new problem is one that had its ten minutes after the last message. That way a
+  # restart neither loses nor repeats a message.
+  found: >-
+    {% set told = this.attributes.last_triggered | default(none) %}
+    {% set told = as_timestamp(told, 0) %}
+    {% set ns = namespace(found=[]) %}
+    {% for e in problems if is_state(e, 'on') %}
+      {% set ready = as_timestamp(state_attr(e, 'since'), 0) + 600 %}
+      {% if (reminder and due) or (not reminder and told < ready <= now().timestamp() + 5) %}
+        {% set ns.found = ns.found + [e] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.found }}
+  message: |-
+    {% for e in found -%}
+    🔴 {{ device_attr(e, 'name_by_user') or device_attr(e, 'name') }}: {{ state_attr(e, 'reason') }}.
+    {% endfor %}
+conditions: "{{ found | count > 0 }}"
+actions: !input send
+mode: queued
+max: 20

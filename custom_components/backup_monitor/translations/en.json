@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "How can this backup be checked?",
+        "menu_options": {
+          "newest_file": "Newest file in a folder",
+          "folder_copy": "Copy of a folder",
+          "webhook": "The backup sends a signal",
+          "status_file": "Status file",
+          "entity": "Existing sensor"
+        },
+        "menu_option_descriptions": {
+          "newest_file": "For phones that upload photos. Warns when nothing new arrives.",
+          "folder_copy": "For copies on another disk. Warns when files are missing there.",
+          "webhook": "For backups on any other computer. They call an address when they are done.",
+          "status_file": "For backup programs that write a small JSON file.",
+          "entity": "For backups that another integration already shows."
+        }
+      },
+      "newest_file": {
+        "title": "Newest file in a folder",
+        "description": "Subfolders are included. Hidden files are ignored.",
+        "data": {
+          "name": "Name",
+          "path": "Folder",
+          "max_age": "Warn after"
+        }
+      },
+      "folder_copy": {
+        "title": "Copy of a folder",
+        "description": "A file counts as copied when the copy has the same name and size.",
+        "data": {
+          "name": "Name",
+          "path": "Original folder",
+          "target": "Folder with the copy",
+          "max_age": "Warn after"
+        }
+      },
+      "webhook": {
+        "title": "The backup sends a signal",
+        "description": "You get the address in the next step.",
+        "data": {
+          "name": "Name",
+          "local_only": "Only accept signals from the local network",
+          "max_age": "Warn after"
+        }
+      },
+      "status_file": {
+        "title": "Status file",
+        "description": "The backup program writes this file after every run.",
+        "data": {
+          "name": "Name",
+          "path": "File",
+          "max_age": "Warn after"
+        }
+      },
+      "entity": {
+        "title": "Existing sensor",
+        "description": "The sensor must show the time of the last good backup.",
+        "data": {
+          "name": "Name",
+          "entity": "Last backup",
+          "failed_entity": "On when the backup failed (optional)",
+          "max_age": "Warn after"
+        }
+      },
+      "hint": {
+        "title": "Address for the signal",
+        "description": "Call this at the end of your backup:\n\n```\ncurl -fsS --retry 5 -X POST \"{hint}\"\n```\n\nKeep the address secret. You find it again under **Reconfigure**."
+      },
+      "reconfigure": {
+        "title": "Change this backup",
+        "description": "{hint}",
+        "data": {
+          "name": "Name",
+          "max_age": "Warn after",
+          "path": "Folder or file",
+          "target": "Folder with the copy",
+          "local_only": "Only accept signals from the local network",
+          "entity": "Last backup",
+          "failed_entity": "On when the backup failed (optional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_read": "Home Assistant cannot read this.",
+      "not_allowed": "Home Assistant may not read this place. Add it to allowlist_external_dirs.",
+      "not_a_time": "This does not show a time right now.",
+      "too_short": "Enter at least 5 minutes."
+    },
+    "abort": {
+      "already_configured": "This is already being monitored.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_backup": {
+        "name": "Last backup"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "waiting": "Waiting for the first backup",
+          "overdue": "Overdue",
+          "failed": "Failed",
+          "cannot_check": "Cannot be checked"
+        }
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    }
+  }
+}
