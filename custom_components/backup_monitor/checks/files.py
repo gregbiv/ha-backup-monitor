@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import time, timedelta
 import os
-import time
+from time import time as now_timestamp
 from typing import Any
 
 import probatio
@@ -94,8 +94,10 @@ class FolderCopy(NewestFile):
     """A folder that is copied to another one. Compares names and sizes."""
 
     max_age = timedelta(days=9)
-    # Reads every file entry on both disks, so it runs rarely.
-    interval = timedelta(hours=12)
+    # Reads every file entry on both disks and wakes them if they sleep. Many servers
+    # do their own daily jobs at midnight, so the disks are often awake just after it.
+    at = time(0, 5)
+    interval = timedelta(hours=1)
     overdue = "{message} for {age}"
 
     @staticmethod
@@ -108,7 +110,7 @@ class FolderCopy(NewestFile):
 
     def _look(self) -> Report:
         """Return until when everything was copied."""
-        now = time.time()
+        now = now_timestamp()
         copied = {path: stat.st_size for path, stat in files(self.config[CONF_TARGET])}
         # Remember when each file was first missing: the files in a renamed folder
         # keep their old dates.

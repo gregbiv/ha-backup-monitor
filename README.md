@@ -190,7 +190,7 @@ It needs no login and reveals nothing else. An old backup is not an error here, 
 
 - **A recent backup is not a good backup.** Only restoring something proves that. Try it from time to time.
 - **Newest file** uses the time a file arrived, not the date of the photo. Moving, renaming or changing permissions can look like a new file.
-- **Copy of a folder** compares names and sizes, not contents. It runs every 12 hours. *Last backup* then means "everything was copied until".
+- **Copy of a folder** compares names and sizes, not contents. It runs once a day at 00:05, because it wakes sleeping disks, and not again after a restart. *Last backup* then means "everything was copied until".
 - Hidden files are ignored.
 - Signals that arrive while Home Assistant is down are lost. `--retry` and some slack in **Warn after** take care of that.
 - If you already run [Healthchecks](https://github.com/healthchecks/healthchecks) or Uptime Kuma, they do the signal part very well. Backup Monitor is for having it in Home Assistant, together with folders and sensors.
@@ -205,6 +205,7 @@ class TapeLibrary(Check):
 
     max_age = timedelta(days=9)  # suggested "Warn after"
     interval = timedelta(hours=1)  # how often to look
+    # at = time(0, 5)  # or once a day at this time; interval is then the wait after an error
 
     @staticmethod
     def fields():

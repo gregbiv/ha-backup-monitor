@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import time, timedelta
 from typing import Any, ClassVar
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
@@ -25,6 +25,9 @@ class Check(ABC):
     max_age: ClassVar[timedelta] = timedelta(days=9)
     # How often to call poll. None if there is nothing to poll.
     interval: ClassVar[timedelta | None] = timedelta(minutes=5)
+    # Look only once a day, at this local time. Then `interval` is how long to wait
+    # before trying again if the source could not be read.
+    at: ClassVar[time | None] = None
     # The reason shown when the backup is overdue. {age} and {message} are filled in.
     overdue: ClassVar[str] = "no backup for {age}"
 

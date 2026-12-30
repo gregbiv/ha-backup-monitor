@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
+from custom_components.backup_monitor.checks.files import FolderCopy
 from custom_components.backup_monitor.const import DOMAIN
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.setup import async_setup_component
@@ -205,6 +206,53 @@ async def test_restart(hass, folder, freezer, hass_storage):
     await hass.config_entries.async_remove(entry.entry_id)
     await settle(hass)
     assert not [key for key in hass_storage if key.startswith(DOMAIN)]
+
+
+async def test_folder_copy_once_a_day(hass, folder, freezer, monkeypatch):
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-12-14 12:00:00+00:00")
+    for name in ("a", "b"):
+        (folder / name).mkdir()
+        (folder / name / "1.jpg").write_text("x")
+    looks, look = [], FolderCopy._look
+
+    def counted(self):
+        looks.append(dt_util.now().strftime("%d %H:%M"))
+        return look(self)
+
+    monkeypatch.setattr(FolderCopy, "_look", counted)
+    data = {"path": str(folder / "a"), "target": str(folder / "b")}
+    entry = await add(hass, "folder_copy", "Backup", 9, **data)
+    assert looks == ["14 13:00"]  # a new one at once
+
+    async def restart():
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await settle(hass)
+
+    await restart()
+    freezer.move_to("2026-12-14 22:55:00+00:00")
+    await later(hass, freezer, MIN)  # 00:00
+    assert len(looks) == 1
+    await later(hass, freezer, MIN)  # 00:05
+    assert looks[1:] == ["15 00:05"]
+    for _ in range(3):
+        await later(hass, freezer, timedelta(hours=7))
+    await restart()
+    assert len(looks) == 2
+    freezer.move_to("2026-12-16 09:00:00+00:00")
+    await restart()  # it was off at 00:05
+    assert looks[2:] == ["16 10:00"]
+
+    (folder / "b").rename(folder / "c")
+    freezer.move_to("2026-12-16 23:05:00+00:00")
+    await later(hass, freezer, MIN)
+    (folder / "c").rename(folder / "b")
+    await later(hass, freezer, timedelta(minutes=30))
+    assert len(looks) == 4
+    await later(hass, freezer, timedelta(minutes=31))  # again soon after an error
+    await later(hass, freezer, timedelta(hours=5))
+    assert len(looks) == 5
+    assert status(hass)[0] == "ok"
 
 
 async def test_broken_check_is_not_quiet(hass, folder, freezer, monkeypatch):

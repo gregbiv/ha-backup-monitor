@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any, override
 
@@ -73,6 +73,7 @@ class BackupCoordinator(DataUpdateCoordinator[BackupState]):
         # What was known about another folder says nothing about this one.
         if saved and saved["config"] == self._config:
             self._facts, self._memory = Facts(**saved["facts"]), saved["memory"]
+            self._polled = saved.get("polled", 0.0)
         self.check = CHECKS[self._config[CONF_TYPE]](
             self.hass, self._config, self._memory
         )
@@ -94,11 +95,33 @@ class BackupCoordinator(DataUpdateCoordinator[BackupState]):
         )
 
     def _snapshot(self) -> dict[str, Any]:
-        return {
+        snapshot = {
             "config": self._config,
             "facts": asdict(self._facts),
             "memory": dict(self._memory),
         }
+        # So that a restart does not wake the disks. The others look often anyway.
+        if self.check.at:
+            snapshot["polled"] = self._polled
+        return snapshot
+
+    def _due(self) -> bool:
+        """Return whether it is time to look."""
+        if not self.check.interval:
+            return False
+        # Timers are not exact, so half an interval of slack decides nothing wrong.
+        waited = self._now() - self._polled >= (
+            self.check.interval.total_seconds() - UPDATE_INTERVAL.total_seconds() / 2
+        )
+        if not self.check.at:
+            return waited
+        now = dt_util.now()
+        last = datetime.combine(now.date(), self.check.at, now.tzinfo)
+        if last > now:
+            last = datetime.combine(
+                now.date() - timedelta(days=1), self.check.at, now.tzinfo
+            )
+        return self._polled < last.timestamp() or bool(self._facts.error and waited)
 
     async def _async_save(self) -> None:
         if (snapshot := self._snapshot()) != self._saved:
@@ -116,11 +139,7 @@ class BackupCoordinator(DataUpdateCoordinator[BackupState]):
 
     @override
     async def _async_update_data(self) -> BackupState:
-        interval = self.check.interval
-        # Timers are not exact, so half an interval of slack decides nothing wrong.
-        if interval and self._now() - self._polled >= (
-            interval.total_seconds() - UPDATE_INTERVAL.total_seconds() / 2
-        ):
+        if self._due():
             try:
                 report = await self.check.poll()
                 self._facts.apply(report, self._now())
